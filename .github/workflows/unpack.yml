@@ -1,0 +1,39 @@
+name: Unpack site
+on:
+  push:
+    paths:
+      - 'row106-fixed.zip'
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack corrected Row 106 site at root
+        run: |
+          set -e
+          mkdir -p /tmp/site
+          unzip -o row106-fixed.zip -d /tmp/site
+          if [ ! -f /tmp/site/index.html ]; then
+            inner=$(dirname "$(find /tmp/site -maxdepth 3 -name index.html | head -n 1)")
+            test -n "$inner"
+            mkdir -p /tmp/flat
+            cp -a "$inner"/. /tmp/flat/
+            rm -rf /tmp/site
+            mv /tmp/flat /tmp/site
+          fi
+          test -f /tmp/site/index.html
+          if grep -RInEi 'coffee|coastal' /tmp/site; then
+            echo 'Forbidden term found in corrected ZIP'
+            exit 1
+          fi
+          find . -mindepth 1 -maxdepth 1 ! -name '.git' ! -name '.github' ! -name 'row106-fixed.zip' -exec rm -rf {} +
+          cp -a /tmp/site/. .
+          rm -f row106-fixed.zip README.md
+          rm -rf .github
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'Unpack corrected Row 106 site files at root'
+          git push
